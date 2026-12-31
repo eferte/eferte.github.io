@@ -191,6 +191,37 @@ try {
   peindreDessus = peintre(document.getElementById('dessus'))
   // Un navigateur ne joue du son qu'après un geste : on ouvre le son au premier clic ou à la première touche.
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, ouvrirSon, { capture: true })
+
+  // Pincement à deux doigts : la page ne zoome jamais (les boutons gardent leur taille), seul le globe zoome.
+  const doigts = new Map()
+  let ecart = 0
+  const mesure = () => { const [a, b] = [...doigts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
+  addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return
+    doigts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (doigts.size === 2) { ecart = mesure(); if (jeu) jeu.quizz_pince(poignee, 0) }
+  }, { capture: true })
+  addEventListener('pointermove', (e) => {
+    if (!doigts.has(e.pointerId)) return
+    doigts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (doigts.size !== 2 || !jeu) return
+    const d = mesure()
+    if (ecart > 10 && d > 10) jeu.quizz_pince(poignee, -Math.log(d / ecart) / 0.004)
+    ecart = d
+    e.stopPropagation() // à deux doigts, le globe ne glisse pas
+  }, { capture: true })
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (e) => { doigts.delete(e.pointerId); ecart = 0 }, { capture: true })
+  // Safari : gestes de zoom de la page et double appui.
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(type, (e) => e.preventDefault(), { passive: false })
+  addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault() }, { passive: false })
+  addEventListener('dblclick', (e) => e.preventDefault(), { passive: false })
+  // Pavé tactile d'un ordinateur : le pincement arrive comme une molette avec Ctrl, qui zoomerait la page.
+  addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (jeu) jeu.quizz_pince(poignee, e.deltaY * 25)
+  }, { capture: true, passive: false })
   await start()
   etat.remove()
 } catch (err) {
