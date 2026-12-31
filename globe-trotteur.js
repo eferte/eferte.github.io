@@ -109,28 +109,43 @@
     halo.renderOrder = 900;
     groupe.add(halo);
 
-    const boule = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshBasicMaterial(Object.assign({ map: carte(THREE) }, toujours, { transparent: false })));
+    // La sphère porte son propre éclairage (lumière en haut à gauche, bord assombri) : il la suit
+    // exactement, même déformée par la perspective sur le côté de l'image.
+    const boule = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.ShaderMaterial({
+      uniforms: { carte: { value: carte(THREE) } },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormale;
+        varying vec3 vRegard;
+        void main() {
+          vUv = uv;
+          vec4 p = modelViewMatrix * vec4(position, 1.0);
+          vNormale = normalize(normalMatrix * normal);
+          vRegard = normalize(-p.xyz);
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: `
+        uniform sampler2D carte;
+        varying vec2 vUv;
+        varying vec3 vNormale;
+        varying vec3 vRegard;
+        void main() {
+          vec3 n = normalize(vNormale);
+          float face = clamp(dot(n, normalize(vRegard)), 0.0, 1.0);
+          float jour = clamp(dot(n, normalize(vec3(-0.5, 0.55, 0.67))), 0.0, 1.0);
+          vec3 c = texture2D(carte, vUv).rgb * (0.5 + 0.62 * jour);
+          c *= 0.42 + 0.58 * smoothstep(0.0, 0.55, face);
+          c += vec3(0.25, 0.45, 0.9) * pow(1.0 - face, 3.0) * 0.5;
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+      depthTest: false, depthWrite: false, fog: false,
+    }));
     boule.rotation.z = 0.41; // l'inclinaison de la Terre
     boule.renderOrder = 901;
     const axe = new THREE.Group();
     axe.add(boule);
     groupe.add(axe);
-
-    const relief = new THREE.Sprite(new THREE.SpriteMaterial(Object.assign({
-      map: voile(THREE, (x) => {
-        const g = x.createRadialGradient(92, 84, 8, 128, 128, 128);
-        g.addColorStop(0, "rgba(255,255,255,.22)");
-        g.addColorStop(0.45, "rgba(255,255,255,0)");
-        g.addColorStop(0.8, "rgba(8,14,40,.34)");
-        g.addColorStop(0.97, "rgba(8,14,40,.62)");
-        g.addColorStop(1, "rgba(8,14,40,0)");
-        x.fillStyle = g;
-        x.fillRect(0, 0, 256, 256);
-      }),
-    }, toujours)));
-    relief.scale.set(2.03, 2.03, 1);
-    relief.renderOrder = 902;
-    groupe.add(relief);
 
     const panneau = new THREE.Sprite(new THREE.SpriteMaterial(Object.assign({ map: etiquette(THREE) }, toujours)));
     panneau.scale.set(3.3, 3.3 * 224 / 768, 1);

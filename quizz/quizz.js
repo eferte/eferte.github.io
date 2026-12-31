@@ -126,7 +126,7 @@ function jouer(bits) {
 }
 
 // ---------- liaison avec le jeu
-let jeu = null, poignee = 0n, peindreGlobe = null, peindreDessus = null
+let jeu = null, poignee = 0n, peindreGlobe = null, peindreDessus = null, reglagesVus = -1, taille = ""
 const fichiers = {}
 
 function copier(e, source) {
@@ -143,15 +143,22 @@ globalThis.__quizz = {
     jeu = e
     poignee = h
     const r = (localStorage.getItem(CLE_REGLAGES) ?? '').split(',').map(Number)
-    const reglages = r.length === 3 && r.every(Number.isInteger) ? new Uint8Array(r) : new Uint8Array(0)
+    const reglages = r.length >= 3 && r.every(Number.isInteger) ? new Uint8Array(r) : new Uint8Array(0)
     const blocs = [fichiers.monde, fichiers.drapeaux, reglages].map((b) => copier(e, b))
     const graine = BigInt(Date.now()) * 1000003n + BigInt(Math.floor(Math.random() * 1e9))
     const ok = e.quizz_charger(h, ...blocs.flatMap(([p, n]) => [p, n]), BigInt.asUintN(64, graine))
+    e.quizz_taille(h, innerWidth, innerHeight)
+    taille = `${innerWidth}x${innerHeight}`
     for (const [p, , n] of blocs) e.blood_free(p, n)
     if (!ok) throw Error('carte illisible')
   },
   // Appelé après chaque image : triangles, sons, réglages.
   trame(frame, largeur, hauteur, echelle) {
+    // Le jeu apprend la taille de l'écran ici : sur un téléphone, aucune souris ne la lui donne.
+    if (jeu && taille !== `${largeur}x${hauteur}`) {
+      taille = `${largeur}x${hauteur}`
+      jeu.quizz_taille(poignee, largeur, hauteur)
+    }
     if (!jeu) return
     const total = frame.triCount
     const vue = frame.tris
@@ -166,11 +173,12 @@ globalThis.__quizz = {
     peindreDessus(dessus, total - fond, largeur, hauteur, echelle, empreinte(dessus))
 
     const r = jeu.quizz_reglages(poignee) >>> 0
-    const vs = r & 255, vm = (r >> 8) & 255, globe = (r >> 16) & 255
-    if (vs !== son.vs || vm !== son.vm || globe !== son.globe) {
+    if (r !== reglagesVus) {
+      reglagesVus = r
+      const vs = r & 255, vm = (r >> 8) & 255, globe = (r >> 16) & 255, aspect = (r >>> 24) & 255
       Object.assign(son, { vs, vm, globe })
       volumes()
-      localStorage.setItem(CLE_REGLAGES, `${vs},${vm},${globe}`)
+      localStorage.setItem(CLE_REGLAGES, `${vs},${vm},${globe},${aspect}`)
     }
     const bits = jeu.quizz_sons(poignee) >>> 0
     if (bits) jouer(bits)
