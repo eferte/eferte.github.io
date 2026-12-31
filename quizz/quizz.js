@@ -1,4 +1,4 @@
-// quizz.js - la page du Quiz du globe. Le jeu lui-même est `surface.wasm` (compilé depuis le Blood) ;
+// quizz.js - la page de Globe-trotteur. Le jeu lui-même est `surface.wasm` (compilé depuis le Blood) ;
 // ce fichier lui fournit ce qu'un navigateur a de propre : les fichiers, le dessin des triangles
 // (globe, drapeaux, roue dentée), le son et la mémoire des réglages.
 import { start } from './vendor/host.js'
