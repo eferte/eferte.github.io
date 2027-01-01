@@ -1252,6 +1252,8 @@ export async function renderer(back, fail, overlay = null) {
   return ['Canvas 2D', draw, () => {}]
 }
 
+const serre = (ink, text, w) => (ink.measureText(text).width <= w * 1.25 ? w : undefined)
+
 function paintRun(ink, r, scale) {
   if (!hasRunBox(r)) return
   const { text, face, size, scaleY = 1, align, ink: fill, x, y, w, h, bounds, radii } = r
@@ -1268,7 +1270,7 @@ function paintRun(ink, r, scale) {
       endExceeds(bounds[0], bounds[2], x, w) || endExceeds(bounds[1], bounds[3], y, h)
     ) {
       ink.beginPath()
-      ink.rect(x - 0.12 * w - 6, y, 1.24 * w + 12, h)
+      ink.rect(x, y, w, h)
       ink.clip()
     }
     ink.font = (FACES[face] ?? FACES[0]).replace('{s}', String(size))
@@ -1279,9 +1281,9 @@ function paintRun(ink, r, scale) {
     if (scaleY !== 1) {
       ink.translate(0, cy)
       ink.scale(1, scaleY)
-      ink.fillText(text, tx, 0)
+      ink.fillText(text, tx, 0, serre(ink, text, w))
     } else {
-      ink.fillText(text, tx, cy)
+      ink.fillText(text, tx, cy, serre(ink, text, w))
     }
   } finally {
     ink.restore()
